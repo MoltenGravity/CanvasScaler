@@ -49,12 +49,54 @@ button:disabled{opacity:.45;cursor:not-allowed}.full{width:100%}.grid2{display:g
 #preview{display:block;max-width:100%;max-height:68vh;width:auto;height:auto;box-shadow:0 12px 36px var(--shadow);background:#fff}
 .previewbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .status{color:var(--muted);font-size:12px}.actions{display:flex;gap:8px;flex-wrap:wrap}
-.footer{color:var(--muted);font-size:11px;margin-top:12px}
+.shape-list{display:grid;gap:7px;margin-top:8px}.shape-item{display:flex;align-items:center;gap:8px;padding:7px;border:1px solid var(--line);border-radius:8px;font-size:12px}.shape-item button{padding:5px 8px}.inline-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.footer{color:var(--muted);font-size:11px;margin-top:12px}
 @media(max-width:850px){
  main{grid-template-columns:1fr;padding:10px}.stage{min-height:300px;padding:12px}
  #preview{max-height:58vh}header{padding:14px;align-items:flex-start}
  .header-actions{align-items:flex-end;flex-direction:column;gap:6px}
  .privacy-note{font-size:10px;text-align:right}
+}
+
+/* Drawing-first workspace */
+body{overflow:hidden}
+header{height:54px;padding:7px 14px}
+main{max-width:none;height:calc(100dvh - 54px);padding:10px;display:block;position:relative}
+main>.panel:first-child{display:none;position:fixed;z-index:30;top:62px;left:12px;bottom:12px;width:min(390px,calc(100vw - 24px));overflow:auto;box-shadow:0 18px 60px #0008}
+body.settings-open main>.panel:first-child{display:block}
+main>.panel:last-child{height:100%;padding:8px;border:0;background:transparent;display:flex;flex-direction:column;gap:6px}
+.previewbar{margin:0;min-height:34px}
+.stage{flex:1;min-height:0;padding:10px;border:0;border-radius:12px;background:var(--stage)}
+#previewWrap{width:100%;height:100%;max-height:none}
+#preview{max-width:100%;max-height:100%;box-shadow:0 8px 28px var(--shadow)}
+.footer{margin:0;text-align:center}
+.drawing-dock{position:fixed;z-index:20;right:16px;top:78px;bottom:18px;width:76px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 8px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 35px #0003;backdrop-filter:blur(14px)}
+.drawing-dock input[type=color]{width:42px;height:42px;padding:2px;border-radius:50%;overflow:hidden}
+.drawing-dock .dock-range{height: min(25vh,190px);writing-mode:vertical-lr;direction:rtl;accent-color:var(--accent);width:22px;touch-action:none}
+.drawing-dock .dock-size{width:52px;text-align:center;padding:5px}
+.drawing-dock button{width:48px;padding:7px 2px;font-size:11px}
+.drawing-dock .dock-label{font-size:10px;color:var(--muted);text-align:center}
+.layer-dock{position:fixed;z-index:19;left:16px;bottom:18px;max-width:min(310px,calc(100vw - 110px));max-height:35vh;overflow:auto;padding:9px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(14px)}
+.layer-dock .shape-item{flex-wrap:wrap}
+#settingsButton{padding:7px 11px}
+#preview{cursor:crosshair;transform-origin:center center;will-change:transform}
+.drawing-dock{width:92px;top:72px;bottom:auto;max-height:calc(100dvh - 90px);overflow:visible}
+.drawing-dock .dock-tools{display:flex;flex-direction:column;align-items:center;gap:8px}
+.drawing-dock.collapsed{width:34px;padding:5px;gap:0}
+.drawing-dock.collapsed .dock-tools{display:none}
+.drawing-dock #dockToggle{width:28px;min-height:28px;padding:2px;font-size:18px}
+.drawing-dock .dock-range{height:min(17vh,125px);width:24px}
+.drawing-dock .dock-limits{display:grid;gap:4px;width:100%;font-size:10px;color:var(--muted)}
+.drawing-dock .dock-limits label{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.drawing-dock .dock-limits input{width:42px;min-width:0;padding:3px;text-align:center}
+#previewWrap{overflow:hidden}
+@media(max-width:700px){
+ body{overflow:auto}
+ main{height:calc(100dvh - 54px);padding:5px}
+ .stage{padding:5px}
+ .drawing-dock{right:8px;top:68px;bottom:auto;width:62px;gap:8px;padding:8px 5px}
+ .drawing-dock .dock-range{height:115px}
+ .layer-dock{left:8px;bottom:8px;max-width:calc(100vw - 86px)}
+ .previewbar .status{display:none}
 }
 </style>
 </head>
@@ -66,6 +108,7 @@ button:disabled{opacity:.45;cursor:not-allowed}.full{width:100%}.grid2{display:g
   </div>
   <div class="header-actions">
     <div class="sub privacy-note">Images stay on your device · No server upload</div>
+    <button id="settingsButton" type="button">⚙ Settings</button>
     <button id="themeToggle" type="button" aria-label="Switch to light theme">☀ Light</button>
   </div>
 </header>
@@ -98,7 +141,7 @@ button:disabled{opacity:.45;cursor:not-allowed}.full{width:100%}.grid2{display:g
     <input id="marginRange" class="margin-range" type="range" min="0" max="2000" value="120" aria-label="Uniform margin in pixels">
   </div>
   <div class="grid2" style="margin-top:8px"><button id="zero">Reset margin</button><div class="stat"><span>Margin on each side</span><b id="marginReadout">120 px</b></div></div>
-  <div class="hint">The margin is added OUTSIDE the image on every side. The image keeps its selected resolution and aspect ratio; the surrounding canvas area stays white.</div>
+  <div class="hint">The margin is added outside the image on every side. The image keeps its selected resolution and aspect ratio; the canvas around it remains transparent in PNG export.</div>
   <h3>4. Guides</h3>
   <div class="checks">
     <label class="check"><input type="checkbox" id="marginGuide" checked> Margin boundary</label>
@@ -113,18 +156,59 @@ button:disabled{opacity:.45;cursor:not-allowed}.full{width:100%}.grid2{display:g
   </div>
   <div class="control-row"><label for="guideOpacityRange">Guide visibility</label><input id="guideOpacityRange" type="range" min="1" max="100" value="85"></div>
   <div class="control-row"><label for="guideThickness">Guide thickness <b id="thicknessReadout">3 px</b></label><input id="guideThickness" type="range" min="1" max="20" value="3"></div>
-  <div class="hint">Guides are drawn above the artwork, so they stay visible. PNG export uses the selected opacity and thickness.</div>
+  <div class="hint">Guides are drawn above the artwork, so they stay visible.</div>
+  <h3>5. Dynamic grid</h3>
+  <label class="check"><input type="checkbox" id="dynamicEnabled"> Enable dynamic grid</label>
+  <div id="dynamicControls" hidden>
+    <div class="inline-fields control-row"><div><label for="verticalCount">Vertical lines</label><input id="verticalCount" type="number" min="0" max="300" value="4"></div><div><label for="horizontalCount">Horizontal lines</label><input id="horizontalCount" type="number" min="0" max="300" value="4"></div></div>
+    <div class="inline-fields control-row"><div><label for="gridMin">Slider lower limit</label><input id="gridMin" type="number" min="0" max="300" value="0"></div><div><label for="gridMax">Slider upper limit</label><input id="gridMax" type="number" min="1" max="300" value="40"></div></div>
+    <div class="control-row"><label for="gridSlider">Grid density <b id="gridReadout">4 × 4</b></label><input id="gridSlider" type="range" min="0" max="40" value="4"></div>
+    <div class="hint">Slider adjusts both counts; the number fields allow independent values.</div>
+    <h3>Composition drawing layers</h3>
+    <div class="inline-fields control-row"><div><label for="drawColor">Brush colour</label><input id="drawColor" type="color" value="#ffffff"></div><div><label for="drawSize">Brush size (px)</label><input id="drawSize" type="number" min="1" max="200" value="8"></div></div>
+    <div class="control-row"><label for="drawOpacity">Brush opacity (%)</label><input id="drawOpacity" type="range" min="1" max="100" value="100"></div>
+    <div class="grid2"><button type="button" id="addDrawLayer">＋ Add drawing layer</button><button type="button" id="clearDrawLayer">Clear active layer</button></div>
+    <div id="drawLayers" class="shape-list"></div>
+    <div class="hint">Choose a layer, colour and brush size, then draw directly on the preview with finger, mouse or stylus. Add as many layers as needed. Hide, reorder or delete layers independently.</div>
+  </div>
+  <h3>6. Export</h3><label for="exportFormat">File format</label>
+  <select id="exportFormat"><option value="png">Transparent PNG</option><option value="svg">Layered vector SVG</option><option value="jpg">JPEG (white background)</option></select>
+  <div class="hint">SVG contains separate Artwork, Guides and drawing-layer groups. JPEG does not support transparency. PSD layered export is not included in this test build.</div>
 </section>
 <section class="panel">
-  <div class="previewbar"><div><h2 style="margin:0">Live canvas preview</h2><div class="status" id="canvasSize">Upload an image to begin</div></div><div class="actions"><button id="resetView">Fit preview</button><button class="primary" id="export" disabled>Export PNG</button></div></div>
+  <div class="previewbar"><div><h2 style="margin:0">Canvas workspace</h2><div class="status" id="canvasSize">Upload an image to begin</div></div><div class="actions"><button id="resetView">Fit preview</button><button id="fullPreview" type="button">⛶ Full view</button><button class="primary" id="export" disabled>Export</button></div></div>
   <div class="stage"><div id="previewWrap"><canvas id="preview" width="900" height="600"></canvas></div></div>
   <div class="footer" id="note">The preview is scaled to fit this panel. Export uses the full calculated pixel dimensions, not the preview size.</div>
 </section>
 </main>
+<div class="drawing-dock" id="drawingDock" aria-label="Drawing controls">
+ <button id="dockToggle" type="button" aria-label="Collapse drawing controls">›</button>
+ <div class="dock-tools">
+  <div class="dock-label">COLOUR</div><input id="dockColor" type="color" value="#ffffff" aria-label="Brush colour">
+  <div class="dock-label">SIZE</div><input id="dockSizeRange" class="dock-range" type="range" min="1" max="200" value="8" aria-label="Brush size">
+  <input id="dockSize" class="dock-size" type="number" min="1" max="200" value="8" aria-label="Brush size value">
+  <div class="dock-limits"><label>Min <input id="dockSizeMin" type="number" min="1" max="500" value="1"></label><label>Max <input id="dockSizeMax" type="number" min="1" max="500" value="200"></label></div>
+  <div class="dock-label">OPACITY</div><input id="dockOpacity" class="dock-range" type="range" min="1" max="100" value="100" aria-label="Brush opacity">
+  <button id="dockAddLayer" type="button">＋ Layer</button>
+ </div>
+</div>
+<div class="layer-dock"><div class="dock-label">DRAWING LAYERS</div><div id="dockLayerList"></div></div>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
 const canvas=$('preview'),ctx=canvas.getContext('2d');
+$('settingsButton').onclick=()=>document.body.classList.toggle('settings-open');
+$('dockColor').addEventListener('input',()=>{$('drawColor').value=$('dockColor').value;});
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function syncDockSizeLimits(){let lo=clamp(Number($('dockSizeMin').value)||1,1,500),hi=clamp(Number($('dockSizeMax').value)||200,lo,500);$('dockSizeMin').value=lo;$('dockSizeMax').value=hi;$('dockSize').min=lo;$('dockSize').max=hi;$('dockSizeRange').min=lo;$('dockSizeRange').max=hi;let v=clamp(Number($('dockSize').value)||8,lo,hi);$('dockSize').value=v;$('dockSizeRange').value=v;$('drawSize').value=v;}
+$('dockSizeMin').onchange=syncDockSizeLimits;$('dockSizeMax').onchange=syncDockSizeLimits;
+$('dockSize').oninput=()=>{syncDockSizeLimits();let v=clamp(Number($('dockSize').value)||1,Number($('dockSizeMin').value),Number($('dockSizeMax').value));$('dockSize').value=v;$('dockSizeRange').value=v;$('drawSize').value=v;};
+$('dockSizeRange').oninput=()=>{$('dockSize').value=$('dockSizeRange').value;$('drawSize').value=$('dockSizeRange').value;};
+$('dockOpacity').addEventListener('input',()=>{$('drawOpacity').value=$('dockOpacity').value;});
+$('dockAddLayer').onclick=()=>$('addDrawLayer').click();
+$('dockToggle').onclick=()=>{let d=$('drawingDock');d.classList.toggle('collapsed');$('dockToggle').textContent=d.classList.contains('collapsed')?'‹':'›';};
+$('fullPreview').onclick=async()=>{try{if(!document.fullscreenElement)await document.querySelector('.stage').requestFullscreen();else await document.exitFullscreen();}catch(e){alert('Full-screen preview is not available in this browser.');}};
+
 const themeToggle=$('themeToggle');
 function applyTheme(theme){
  document.documentElement.dataset.theme=theme;
@@ -139,111 +223,14 @@ try{savedTheme=localStorage.getItem('canvasscaler-theme');}catch(e){}
 applyTheme(savedTheme==='light'?'light':'dark');
 themeToggle.addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
 let img=null, edge=3840, custom=false, sourceName='';
+const drawingLayers=[{name:'Drawing 1',visible:true,strokes:[]}];let activeLayer=0,isDrawing=false,currentStroke=null;
+const redoStack=[];let touchPoints=new Map(),gestureStart=null,lastTapAt=0,tapCount=0,gestureMoved=false;
+function undoStroke(){for(let i=drawingLayers.length-1;i>=0;i--){if(drawingLayers[i].strokes.length){redoStack.push({layer:i,stroke:drawingLayers[i].strokes.pop()});render();return;}}}
+function redoStroke(){let item=redoStack.pop();if(item){drawingLayers[Math.min(item.layer,drawingLayers.length-1)].strokes.push(item.stroke);render();}}
+function setPreviewTransform(scale,x,y){canvas.style.transform=`translate(${x}px,${y}px) scale(${scale})`;canvas.dataset.zoom=scale;canvas.dataset.panX=x;canvas.dataset.panY=y;}
+function resetPreviewTransform(){setPreviewTransform(1,0,0);}
 const ids=['marginGuide','thirds','center','diagonal','includeImage','guideColor','guideOpacity','guideOpacityRange','guideThickness','longEdge','marginValue'];
-function ratioText(w,h){const gcd=(a,b)=>b?gcd(b,a%b):a;const d=gcd(Math.round(w),Math.round(h));return `${Math.round(w/d)}:${Math.round(h/d)} (${(w/h).toFixed(4)})`;}
-function getDims(){
- if(!img)return null;
- let e=Math.max(1,Math.min(16000,Math.round(Number($('longEdge').value)||3840)));
- const scale=e/Math.max(img.naturalWidth,img.naturalHeight);
- return {w:Math.max(1,Math.round(img.naturalWidth*scale)),h:Math.max(1,Math.round(img.naturalHeight*scale))};
-}
-function margins(){const v=Math.max(0,Math.min(8000,Math.round(+$('marginValue').value||0)));return {t:v,r:v,b:v,l:v,all:v};}
-function draw(target,W,H,preview=false){
- const g=target.getContext('2d'),m=margins(),d=getDims();
- g.clearRect(0,0,W,H);g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
- if(!d)return;
- const sx=W/(d.w+2*m.all),sy=H/(d.h+2*m.all);
- const x=m.all*sx,y=m.all*sy,iw=d.w*sx,ih=d.h*sy;
- // Artwork sits inside the white outer margin.
- if($('includeImage').checked && img)g.drawImage(img,x,y,iw,ih);
-
- const color=$('guideColor').value;
- const alpha=Math.max(1,Math.min(100,+$('guideOpacity').value||85))/100;
- const baseThickness=Math.max(1,Math.min(20,+$('guideThickness').value||3));
- const thickness=preview?Math.max(.8,baseThickness*(iw/d.w)):baseThickness;
- const line=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();};
- g.save();
- g.strokeStyle=color;g.globalAlpha=alpha;g.lineWidth=thickness;g.lineCap='round';g.lineJoin='round';
- // Ordinary composition guides are rendered after the image, in the foreground.
- if($('marginGuide').checked){
-   g.setLineDash(preview?[5,4]:[Math.max(8,baseThickness*4),Math.max(5,baseThickness*2)]);
-   line(x,y,x+iw,y);line(x+iw,y,x+iw,y+ih);line(x+iw,y+ih,x,y+ih);line(x,y+ih,x,y);
- }
- g.setLineDash([]);
- if($('thirds').checked){
-   line(x+iw/3,y,x+iw/3,y+ih);line(x+2*iw/3,y,x+2*iw/3,y+ih);
-   line(x,y+ih/3,x+iw,y+ih/3);line(x,y+2*ih/3,x+iw,y+2*ih/3);
- }
- if($('center').checked){line(x+iw/2,y,x+iw/2,y+ih);line(x,y+ih/2,x+iw,y+ih/2);}
- if($('diagonal').checked){line(x,y,x+iw,y+ih);line(x+iw,y,x,y+ih);}
-
- g.restore();
-}
-function render(){
- if(!img){canvas.width=900;canvas.height=600;ctx.fillStyle='#20242b';ctx.fillRect(0,0,900,600);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#a1a9b7';ctx.textAlign='center';ctx.font='18px system-ui';ctx.fillText('Import an image to preview your canvas',450,300);return;}
- const d=getDims(),m=margins();if(!d)return;
- updateRangeLimits();
- const cw=d.w+2*m.all,ch=d.h+2*m.all;
- $('outW').textContent=d.w.toLocaleString();$('outH').textContent=d.h.toLocaleString();
- $('canvasW').textContent=cw.toLocaleString();$('canvasH').textContent=ch.toLocaleString();
- $('marginReadout').textContent=`${m.all.toLocaleString()} px`;
- $('thicknessReadout').textContent=`${$('guideThickness').value} px`;
- $('guideOpacityRange').value=$('guideOpacity').value;
- $('canvasSize').textContent=`Total canvas: ${cw.toLocaleString()} × ${ch.toLocaleString()} px · Image: ${d.w.toLocaleString()} × ${d.h.toLocaleString()} px`;
- const scale=Math.min(900/cw,600/ch,1),pw=Math.max(1,Math.round(cw*scale)),ph=Math.max(1,Math.round(ch*scale));
- canvas.width=pw;canvas.height=ph;draw(canvas,pw,ph,true);
- $('export').disabled=false;
-}
-$('file').addEventListener('change',e=>{
- const f=e.target.files?.[0];if(!f)return;
- if(!f.type.startsWith('image/')){alert('Please choose an image file.');return;}
- const url=URL.createObjectURL(f),im=new Image();
- im.onload=()=>{if(img?.src?.startsWith('blob:'))URL.revokeObjectURL(img.src);img=im;sourceName=f.name;$('filename').textContent=f.name;$('originalSize').textContent=`${im.naturalWidth.toLocaleString()} × ${im.naturalHeight.toLocaleString()}`;$('ratio').textContent=ratioText(im.naturalWidth,im.naturalHeight).split(' ')[0];$('longEdge').value=3840;document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('active',b.dataset.edge==='3840'));render();};
- im.onerror=()=>alert('Could not read this image. Try another file.');im.src=url;
-});
-document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',()=>{
- const v=Number(b.dataset.edge);
- if(v===0&&img)$('longEdge').value=Math.max(img.naturalWidth,img.naturalHeight);
- else if(v>0)$('longEdge').value=v;
- else if(v===-1){$('longEdge').focus();$('longEdge').select();}
- document.querySelectorAll('.preset').forEach(x=>x.classList.toggle('active',x===b));render();
-}));
-function syncMargin(value){
- const n=Math.max(0,Math.min(8000,Math.round(Number(value)||0)));
- $('marginValue').value=n;
- $('marginRange').value=Math.min(+$('marginRange').max,n);
- $('marginReadout').textContent=`${n.toLocaleString()} px`;
- render();
-}
-$('marginValue').addEventListener('input',e=>syncMargin(e.target.value));
-$('marginRange').addEventListener('input',e=>syncMargin(e.target.value));
-ids.filter(id=>id!=='marginValue').forEach(id=>$(id).addEventListener('input',()=>{
- if(id==='guideOpacityRange')$('guideOpacity').value=$('guideOpacityRange').value;
- if(id==='guideOpacity')$('guideOpacityRange').value=$('guideOpacity').value;
- render();
-}));
-function updateRangeLimits(){
- const d=getDims();if(!d)return;
- // Range is convenient for normal values; numeric field supports larger margins.
- $('marginRange').max=Math.max(2000,Math.min(8000,Math.round(Math.max(d.w,d.h)*0.5)));
- $('marginRange').value=Math.min(+$('marginRange').max,+$('marginValue').value||0);
-}
-$('zero').onclick=()=>syncMargin(0);
-$('resetView').onclick=render;
-$('export').onclick=()=>{
- if(!img)return;const d=getDims();if(!d)return;const m=margins();
- const cw=d.w+2*m.all,ch=d.h+2*m.all;
- if(cw>16000||ch>16000){alert('The total canvas including margins exceeds 16,000 px on one side. Reduce the margin or image resolution.');return;}
- const out=document.createElement('canvas');out.width=cw;out.height=ch;
- try{draw(out,cw,ch,false);}catch(err){alert('The browser could not allocate this canvas size. Try a smaller resolution.');return;}
- out.toBlob(blob=>{if(!blob){alert('PNG export failed. Try a smaller resolution.');return;}
-  const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;
-  const base=(sourceName||'canvas').replace(/\.[^.]+$/,'').replace(/[^\w-]+/g,'_');
-  a.download=`${base}_${cw}x${ch}_CanvasScaler.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
- },'image/png');
-};
-render();
-})();
-</script>
-</body>
-</html>
+function refreshLayers(){
+ const box=$('drawLayers');box.innerHTML='';$('dockLayerList').innerHTML='';
+ drawingLayers.forEach((layer,i)=>{
+  const row=doc

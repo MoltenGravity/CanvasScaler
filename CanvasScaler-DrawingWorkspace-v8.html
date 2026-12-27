@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#111317" id="themeColorMeta">
+<title>CanvasScaler — Aspect-Ratio-Preserving Canvas Resizer</title>
+<style>
+:root{
+ color-scheme:dark;
+ --bg:#111317;--panel:#1b1e24;--panel2:#22262e;--line:#343a45;
+ --text:#edf0f5;--muted:#a1a9b7;--accent:#9cc6ff;--accent2:#d3e5ff;
+ --field:#12151a;--filebox:#15181e;--stat:#14171c;--stage:#12151a;
+ --preset-active:#26374b;--preset-text:#d3e5ff;--shadow:#0008;
+}
+:root[data-theme="light"]{
+ color-scheme:light;
+ --bg:#f4f6f9;--panel:#ffffff;--panel2:#eef1f5;--line:#d6dce5;
+ --text:#202733;--muted:#667085;--accent:#2768b2;--accent2:#174b85;
+ --field:#ffffff;--filebox:#f8fafc;--stat:#f1f4f8;--stage:#e9edf2;
+ --preset-active:#e1edfb;--preset-text:#174b85;--shadow:#17203326;
+}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.header-actions{display:flex;align-items:center;gap:12px}
+#themeToggle{white-space:nowrap;padding:8px 11px;background:var(--panel2);color:var(--text);border-color:var(--line)}
+
+.brand{font-size:19px;font-weight:750;letter-spacing:.2px}.brand span{color:var(--accent)}.sub{color:var(--muted);font-size:12px}
+main{max-width:1400px;margin:auto;padding:18px;display:grid;grid-template-columns:350px minmax(0,1fr);gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}
+h2{font-size:14px;margin:0 0 12px;font-weight:700}h3{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin:18px 0 9px}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+input,select,button{font:inherit}input[type=number],select{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:9px;min-width:0}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);padding:9px 12px;cursor:pointer}
+button:hover{border-color:#64748b}button.primary{background:var(--accent);border-color:var(--accent);color:#111827;font-weight:750}
+button:disabled{opacity:.45;cursor:not-allowed}.full{width:100%}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.preset{padding:8px 4px;font-size:12px}.preset.active{border-color:var(--accent);background:var(--preset-active);color:var(--preset-text)}
+.filebox{border:1px dashed #566171;border-radius:10px;padding:14px;text-align:center;background:var(--filebox)}
+.filebox input{width:100%;font-size:12px;color:var(--muted)}.filename{font-size:12px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.stat{background:var(--stat);padding:9px;border-radius:8px}.stat b{display:block;font-size:13px}.stat span{font-size:11px;color:var(--muted)}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:9px}.check{display:flex;align-items:center;gap:7px;color:var(--text);font-size:12px}.check input{accent-color:var(--accent)}
+.margin-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.hint{color:var(--muted);font-size:11px;margin-top:6px}
+ .margin-control{min-width:0}.margin-range{width:100%;margin:9px 0 0;accent-color:var(--accent);cursor:pointer;touch-action:pan-y}
+.control-row{margin-top:10px}.control-row label{display:flex;justify-content:space-between;align-items:center}.control-row input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;touch-action:pan-y}
+#preview{touch-action:none;cursor:crosshair}
+.stage{min-height:500px;display:flex;align-items:center;justify-content:center;background:var(--stage);border:1px solid var(--line);border-radius:10px;padding:22px;overflow:hidden}
+#previewWrap{width:min(100%,900px);max-height:70vh;display:flex;align-items:center;justify-content:center}
+#preview{display:block;max-width:100%;max-height:68vh;width:auto;height:auto;box-shadow:0 12px 36px var(--shadow);background:#fff}
+.previewbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.status{color:var(--muted);font-size:12px}.actions{display:flex;gap:8px;flex-wrap:wrap}
+.shape-list{display:grid;gap:7px;margin-top:8px}.shape-item{display:flex;align-items:center;gap:8px;padding:7px;border:1px solid var(--line);border-radius:8px;font-size:12px}.shape-item button{padding:5px 8px}.inline-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.footer{color:var(--muted);font-size:11px;margin-top:12px}
+@media(max-width:850px){
+ main{grid-template-columns:1fr;padding:10px}.stage{min-height:300px;padding:12px}
+ #preview{max-height:58vh}header{padding:14px;align-items:flex-start}
+ .header-actions{align-items:flex-end;flex-direction:column;gap:6px}
+ .privacy-note{font-size:10px;text-align:right}
+}
+
+/* Drawing-first workspace */
+body{overflow:hidden}
+header{height:54px;padding:7px 14px}
+main{max-width:none;height:calc(100vh - 54px);height:calc(100dvh - 54px);padding:10px;display:block;position:relative}
+main>.panel:first-child{display:none;position:fixed;z-index:30;top:62px;left:12px;bottom:12px;width:min(390px,calc(100vw - 24px));overflow:auto;box-shadow:0 18px 60px #0008}
+body.settings-open main>.panel:first-child{display:block}
+main>.panel:last-child{height:100%;padding:8px;border:0;background:transparent;display:flex;flex-direction:column;gap:6px}
+.previewbar{margin:0;min-height:34px}
+.stage{flex:1;min-height:0;padding:10px;border:0;border-radius:12px;background:var(--stage)}
+#previewWrap{width:100%;height:100%;max-height:none}
+#preview{max-width:100%;max-height:100%;box-shadow:0 8px 28px var(--shadow)}
+.footer{margin:0;text-align:center}
+.drawing-dock{position:fixed;z-index:20;right:16px;top:78px;bottom:18px;width:76px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 8px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 35px #0003;backdrop-filter:blur(14px)}
+.drawing-dock input[type=color]{width:42px;height:42px;padding:2px;border-radius:50%;overflow:hidden}
+.drawing-dock .dock-range{height: min(25vh,190px);writing-mode:vertical-lr;direction:rtl;accent-color:var(--accent);width:22px;touch-action:none}
+.drawing-dock .dock-size{width:52px;text-align:center;padding:5px}
+.drawing-dock button{width:48px;padding:7px 2px;font-size:11px}
+.drawing-dock .dock-label{font-size:10px;color:var(--muted);text-align:center}
+.layer-dock{position:fixed;z-index:19;left:16px;bottom:18px;max-width:min(310px,calc(100vw - 110px));max-height:35vh;overflow:auto;padding:9px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(14px)}
+.layer-dock .shape-item{flex-wrap:wrap}
+#settingsButton{padding:7px 11px}
+#preview{cursor:crosshair;transform-origin:center center;will-change:transform}
+.drawing-dock{width:92px;top:72px;bottom:auto;max-height:calc(100dvh - 90px);overflow:visible}
+.dock-drag-handle,.layer-drag-handle{display:flex;align-items:center;justify-content:center;min-height:25px;width:100%;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:16px;letter-spacing:2px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.dock-drag-handle:active,.layer-drag-handle:active{cursor:grabbing;background:var(--panel2)}
+.drawing-dock.dragging,.layer-dock.dragging{opacity:.94;box-shadow:0 14px 42px #0005}
+.layer-dock{min-width:150px}
+.layer-drag-handle{justify-content:flex-start;padding:0 4px;font-size:11px;letter-spacing:.08em;font-weight:700}
+.drawing-dock .dock-tools{display:flex;flex-direction:column;align-items:center;gap:8px}
+.drawing-dock.collapsed{width:34px;padding:5px;gap:0}
+.drawing-dock.collapsed .dock-tools{display:none}
+.drawing-dock.collapsed .dock-drag-handle{font-size:0;min-height:20px;letter-spacing:0}
+.drawing-dock.collapsed .dock-drag-handle::after{content:"⠿";font-size:15px}
+.drawing-dock #dockToggle{width:28px;min-height:28px;padding:2px;font-size:18px}
+.drawing-dock .dock-range{height:min(17vh,125px);width:24px}
+.drawing-dock .dock-limits{display:grid;gap:4px;width:100%;font-size:10px;color:var(--muted)}
+.drawing-dock .dock-limits label{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.drawing-dock .dock-limits input{width:42px;min-width:0;padding:3px;text-align:center}
+#previewWrap{overflow:hidden}
+@media(max-width:700px){
+ body{overflow:auto}
+ main{height:calc(100dvh - 54px);padding:5px}
+ .stage{padding:5px}
+ .drawing-dock{right:8px;top:68px;bottom:auto;width:62px;gap:8px;padding:8px 5px}
+ .drawing-dock .dock-range{height:115px}
+ .layer-dock{left:8px;bottom:8px;max-width:calc(100vw - 86px)}
+ .previewbar .status{display:none}
+}
+
+/* Responsive floating action toolbar */
+.action-dock{position:fixed;z-index:60;top:62px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:6px;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px #0004;max-width:calc(100vw - 16px);}
+.action-dock button{touch-action:manipulation;width:40px;height:40px;min-width:40px;padding:0;display:grid;place-items:center;font-size:19px;border-radius:10px;touch-action:manipulation;}
+.action-dock .action-drag-handle{width:22px;min-width:22px;height:36px;display:grid;place-items:center;color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:17px;}
+.action-dock.dragging{opacity:.96;box-shadow:0 14px 40px #0006}
+@media(max-width:700px){
+ header{padding:7px 10px;height:54px}.brand{font-size:16px}.sub{font-size:10px}.privacy-note{display:none}
+ .action-dock{top:60px;left:8px;right:8px;transform:none;width:auto;max-width:none;gap:5px;padding:5px;justify-content:space-around;}
+ .action-dock button{flex:1 1 0;width:auto;min-width:0;height:42px;font-size:18px;}
+ .action-dock .action-drag-handle{flex:0 0 18px;width:18px;min-width:18px;}
+ main{height:calc(100dvh - 54px);padding:5px;padding-top:54px;}
+ .drawing-dock{top:112px;right:8px;max-height:calc(100dvh - 124px);}
+ .layer-dock{bottom:8px;}
+}
+@media(max-width:360px){.action-dock{gap:3px;padding:4px}.action-dock button{height:38px;font-size:16px}.action-dock .action-drag-handle{flex-basis:14px;min-width:14px;width:14px}}
+
+
+/* Version 7: configurable panel docking and independent UI scaling */
+.action-dock{z-index:70;flex-wrap:nowrap}
+.action-dock.labels-on button{width:auto;min-width:40px;padding:0 9px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;white-space:nowrap}
+.action-dock button .action-name{display:none}
+.action-dock.labels-on button .action-name{display:inline}
+.drawing-dock,.layer-dock,.action-dock{transform-origin:top left}
+.drawing-dock{--panel-scale:1;transform:scale(var(--panel-scale));}
+.layer-dock{--panel-scale:1;transform:scale(var(--panel-scale));}
+.action-dock{--panel-scale:1;transform:translateX(-50%) scale(var(--panel-scale));}
+.layout-popover{position:fixed;z-index:100;top:112px;right:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 130px);overflow:auto;padding:14px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 55px #0007;}
+.layout-popover[hidden]{display:none}
+.layout-popover-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.layout-popover-head strong{font-size:14px}.layout-popover-head button{font-size:20px;padding:2px 9px}
+.layout-check{display:flex;align-items:center;gap:8px;color:var(--text);font-size:12px}
+.layout-panel{padding:10px 0;border-top:1px solid var(--line);display:grid;gap:8px}
+.layout-panel strong{font-size:12px}.layout-panel label{display:grid;grid-template-columns:95px 1fr;align-items:center;gap:8px;margin:0}
+.layout-panel select{padding:7px}.layout-panel input[type=range]{width:100%;accent-color:var(--accent)}
+.layout-popover p{font-size:11px;color:var(--muted);margin:8px 0 0}
+/* Dock edge layouts keep panels inside the viewport; users can still drag them freely. */
+.drawing-dock.dock-left{left:10px!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translateY(-50%) scale(var(--panel-scale))}
+.drawing-dock.dock-right{right:10px!important;left:auto!important;top:50%!important;bottom:auto!important;transform:translateY(-50%) scale(var(--panel-scale))}
+.drawing-dock.dock-top{top:64px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%) scale(var(--panel-scale));flex-direction:row;width:auto;max-width:calc(100vw - 20px);max-height:none}
+.drawing-dock.dock-bottom{bottom:10px!important;left:50%!important;right:auto!important;top:auto!important;transform:translateX(-50%) scale(var(--panel-scale));flex-direction:row;width:auto;max-width:calc(100vw - 20px);max-height:none}
+.drawing-dock.dock-center{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%) scale(var(--panel-scale))}
+.layer-dock.dock-left{left:10px!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translateY(-50%) scale(var(--panel-scale))}
+.layer-dock.dock-right{right:10px!important;left:auto!important;top:50%!important;bottom:auto!important;transform:translateY(-50%) scale(var(--panel-scale))}
+.layer-dock.dock-top{top:64px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%) scale(var(--panel-scale));max-width:calc(100vw - 20px)}
+.layer-dock.dock-bottom{bottom:10px!important;left:50%!important;right:auto!important;top:auto!important;transform:translateX(-50%) scale(var(--panel-scale));max-width:calc(100vw - 20px)}
+.layer-dock.dock-center{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%) scale(var(--panel-scale))}
+.action-dock.pos-top-left{left:10px!important;right:auto!important;top:62px!important;transform:scale(var(--panel-scale))}
+.action-dock.pos-top-right{left:auto!important;right:10px!important;top:62px!important;transform:scale(var(--panel-scale))}
+.action-dock.pos-bottom-left{left:10px!important;right:auto!important;top:auto!important;bottom:10px!important;transform:scale(var(--panel-scale))}
+.action-dock.pos-bottom-right{left:auto!important;right:10px!important;top:auto!important;bottom:10px!important;transform:scale(var(--panel-scale))}
+.action-dock.pos-bottom-center{left:50%!important;right:auto!important;top:auto!important;bottom:10px!important;transform:translateX(-50%) scale(var(--panel-scale))}
+@media(max-width:700px){.layout-popover{top:108px;right:8px;max-height:calc(100dvh - 118px)}.action-dock.labels-on{flex-wrap:wrap}.action-dock.labels-on button{font-size:10px;padding:0 5px}.drawing-dock.dock-top,.drawing-dock.dock-bottom{gap:5px;padding:6px}.drawing-dock.dock-top .dock-range,.drawing-dock.dock-bottom .dock-range{height:72px}.layer-dock.dock-top,.layer-dock.dock-bottom{max-height:30dvh}}
+
+
+/* Version 8 stability overrides: centered docking, orientation-aware controls, safe bounds */
+.drawing-dock.dock-top,.drawing-dock.dock-bottom{width:max-content!important;max-width:calc(100vw - 20px)!important;max-height:none!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;flex-wrap:wrap;}
+.drawing-dock.dock-top .dock-tools,.drawing-dock.dock-bottom .dock-tools{flex-direction:row!important;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;}
+.drawing-dock.dock-top .dock-range,.drawing-dock.dock-bottom .dock-range{writing-mode:horizontal-tb!important;direction:ltr!important;width:clamp(75px,18vw,145px)!important;height:24px!important;touch-action:pan-x!important;}
+.drawing-dock.dock-top .dock-limits,.drawing-dock.dock-bottom .dock-limits{display:flex;gap:5px;width:auto;}
+.drawing-dock.dock-top .dock-drag-handle,.drawing-dock.dock-bottom .dock-drag-handle{width:auto;min-width:35px;}
+.layer-dock.dock-top,.layer-dock.dock-bottom{width:max-content;max-width:calc(100vw - 20px)!important;max-height:30dvh;}
+.layer-dock.dock-top #dockLayerList,.layer-dock.dock-bottom #dockLayerList{display:flex;flex-wrap:wrap;gap:6px;}
+.drawing-dock.dock-left,.drawing-dock.dock-right{flex-direction:column!important;}
+.drawing-dock.dock-left .dock-tools,.drawing-dock.dock-right .dock-tools{flex-direction:column!important;}
+.drawing-dock.dock-left .dock-range,.drawing-dock.dock-right .dock-range{writing-mode:vertical-lr!important;direction:rtl!important;width:24px!important;height:min(17vh,125px)!important;}
+.drawing-dock.dock-top,.layer-dock.dock-top{top:calc(54px + 10px)!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%) scale(var(--panel-scale))!important;transform-origin:top center!important;}
+.drawing-dock.dock-bottom,.layer-dock.dock-bottom{top:auto!important;bottom:10px!important;left:50%!important;right:auto!important;transform:translateX(-50%) scale(var(--panel-scale))!important;transform-origin:bottom center!important;}
+.drawing-dock.dock-left,.layer-dock.dock-left{left:10px!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translateY(-50%) scale(var(--panel-scale))!important;transform-origin:center left!important;}
+.drawing-dock.dock-right,.layer-dock.dock-right{right:10px!important;left:auto!important;top:50%!important;bottom:auto!important;transform:translateY(-50%) scale(var(--panel-scale))!important;transform-origin:center right!important;}
+.drawing-dock.dock-center,.layer-dock.dock-center{left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%) scale(var(--panel-scale))!important;transform-origin:center center!important;}
+.action-dock{transform-origin:top center!important;}
+.action-dock.pos-top-left{left:10px!important;right:auto!important;top:64px!important;transform:scale(var(--panel-scale))!important;transform-origin:top left!important;}
+.action-dock.pos-top-right{left:auto!important;right:10px!important;top:64px!important;transform:scale(var(--panel-scale))!important;transform-origin:top right!important;}
+.action-dock.pos-top-center{left:50%!important;right:auto!important;top:64px!important;transform:translateX(-50%) scale(var(--panel-scale))!important;transform-origin:top center!important;}
+.action-dock.pos-bottom-left{left:10px!important;right:auto!important;top:auto!important;bottom:10px!important;transform:scale(var(--panel-scale))!important;transform-origin:bottom left!important;}
+.action-dock.pos-bottom-right{left:auto!important;right:10px!important;top:auto!important;bottom:10px!important;transform:scale(var(--panel-scale))!important;transform-origin:bottom right!important;}
+.action-dock.pos-bottom-center{left:50%!important;right:auto!important;top:auto!important;bottom:10px!important;transform:translateX(-50%) scale(var(--panel-scale))!important;transform-origin:bottom center!important;}
+@media(max-width:700px){.drawing-dock.dock-top,.drawing-dock.dock-bottom{gap:5px;padding:6px}.drawing-dock.dock-top .dock-range,.drawing-dock.dock-bottom .dock-range{width:clamp(55px,16vw,105px)!important;height:22px!important}.drawing-dock.dock-top .dock-size,.drawing-dock.dock-bottom .dock-size{width:46px}.action-dock.labels-on{max-width:calc(100vw - 12px);overflow:auto}.layer-dock.dock-top,.layer-dock.dock-bottom{max-width:calc(100vw - 16px)!important}}
+
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">Canvas<span>Scaler</span></div>
+    <div class="sub">Aspect-ratio-preserving canvas resizer</div>
+  </div>
+  <div class="header-actions">
+    <div class="sub privacy-note">Images stay on your device · No server upload</div>
+  </div>
+</header>
+<div class="action-dock" id="actionDock" aria-label="Workspace actions">
+ <div class="action-drag-handle" id="actionDragHandle" title="Drag toolbar">⠿</div>
+ <button id="resetView" type="button" title="Fit preview" aria-label="Fit preview">⛶</button>
+ <button id="fullPreview" type="button" title="Full view" aria-label="Full view">⛶+</button>
+ <button id="themeToggle" type="button" aria-label="Switch theme" title="Switch theme">☀</button>
+ <button id="settingsButton" type="button" title="Settings" aria-label="Settings">⚙</button>
+ <button id="panelLayoutButton" type="button" title="Workspace layout" aria-label="Workspace layout">▦</button>
+ <button class="primary" id="export" type="button" disabled title="Export" aria-label="Export">⇩</button>
+</div>
+<main>
+<section class="panel">
+  <h2>1. Source image</h2>
+  <div class="filebox"><input id="file" type="file" accept="image/*"><div class="filename" id="filename">Choose an image to detect its dimensions</div></div>
+  <div class="info">
+    <div class="stat"><span>Original size</span><b id="originalSize">—</b></div>
+    <div class="stat"><span>Aspect ratio</span><b id="ratio">—</b></div>
+  </div>
+  <h3>2. Output resolution</h3>
+  <div class="grid4" id="presets">
+    <button class="preset" data-edge="720">SD</button><button class="preset" data-edge="1080">HD</button><button class="preset" data-edge="2048">2K</button><button class="preset active" data-edge="3840">4K</button>
+    <button class="preset" data-edge="5120">5K</button><button class="preset" data-edge="7680">8K</button><button class="preset" data-edge="0">Original</button><button class="preset" data-edge="-1">Custom</button>
+  </div>
+  <div style="margin-top:10px"><label for="longEdge">Longest side (pixels)</label><input id="longEdge" type="number" min="1" max="16000" value="3840"></div>
+  <div class="info">
+    <div class="stat"><span>Image width</span><b id="outW">—</b></div>
+    <div class="stat"><span>Image height</span><b id="outH">—</b></div>
+  </div>
+  <div class="info">
+    <div class="stat"><span>Total canvas width</span><b id="canvasW">—</b></div>
+    <div class="stat"><span>Total canvas height</span><b id="canvasH">—</b></div>
+  </div>
+  <h3>3. Uniform canvas margin</h3>
+  <div class="margin-control">
+    <label for="marginValue">Same margin on all four sides (px)</label>
+    <input id="marginValue" type="number" min="0" max="8000" value="120">
+    <input id="marginRange" class="margin-range" type="range" min="0" max="2000" value="120" aria-label="Uniform margin in pixels">
+  </div>
+  <div class="grid2" style="margin-top:8px"><button id="zero">Reset margin</button><div class="stat"><span>Margin on each side</span><b id="marginReadout">120 px</b></div></div>
+  <div class="hint">The margin is added outside the image on every side. The image keeps its selected resolution and aspect ratio; the canvas around it remains transparent in PNG export.</div>
+  <h3>4. Guides</h3>
+  <div class="checks">
+    <label class="check"><input type="checkbox" id="marginGuide" checked> Margin boundary</label>
+    <label class="check"><input type="checkbox" id="thirds"> Rule of thirds</label>
+    <label class="check"><input type="checkbox" id="center"> Center lines</label>
+    <label class="check"><input type="checkbox" id="diagonal"> Diagonals</label>
+    <label class="check"><input type="checkbox" id="includeImage" checked> Include source image</label>
+  </div>
+  <div class="grid2" style="margin-top:12px">
+    <div><label for="guideColor">Guide colour</label><input id="guideColor" type="color" value="#ff3b30" style="width:100%;height:38px;background:#12151a;border:1px solid var(--line);border-radius:8px;padding:4px"></div>
+    <div><label for="guideOpacity">Guide opacity (%)</label><input id="guideOpacity" type="number" min="1" max="100" value="85"></div>
+  </div>
+  <div class="control-row"><label for="guideOpacityRange">Guide visibility</label><input id="guideOpacityRange" type="range" min="1" max="100" value="85"></div>
+  <div class="control-row"><label for="guideThickness">Guide thickness <b id="thicknessReadout">3 px</b></label><input id="guideThickness" type="range" min="1" max="20" value="3"></div>
+  <div class="hint">Guides are drawn above the artwork, so they stay visible.</div>
+  <h3>5. Dynamic grid</h3>
+  <label class="check"><input type="checkbox" id="dynamicEnabled"> Enable dynamic grid</label>
+  <div id="dynamicControls" hidden>
+    <div class="inline-fields control-row"><div><label for="verticalCount">Vertical lines</label><input id="verticalCount" type="number" min="0" max="300" value="4"></div><div><label for="horizontalCount">Horizontal lines</label><input id="horizontalCount" type="number" min="0" max="300" value="4"></div></div>
+    <div class="inline-fields control-row"><div><label for="gridMin">Slider lower limit</label><input id="gridMin" type="number" min="0" max="300" value="0"></div><div><label for="gridMax">Slider upper limit</label><input id="gridMax" type="number" min="1" max="300" value="40"></div></div>
+    <div class="control-row"><label for="gridSlider">Grid density <b id="gridReadout">4 × 4</b></label><input id="gridSlider" type="range" min="0" max="40" value="4"></div>
+    <div class="hint">Slider adjusts both counts; the number fields allow independent values.</div>
+    <h3>Composition drawing layers</h3>
+    <div class="inline-fields control-row"><div><label for="drawColor">Brush colour</label><input id="drawColor" type="color" value="#ffffff"></div><div><label for="drawSize">Brush size (px)</label><input id="drawSize" type="number" min="1" max="200" value="8"></div></div>
+    <div class="control-row"><label for="drawOpacity">Brush opacity (%)</label><input id="drawOpacity" type="range" min="1" max="100" value="100"></div>
+    <div class="grid2"><button type="button" id="addDrawLayer">＋ Add drawing layer</button><button type="button" id="clearDrawLayer">Clear active layer</button></div>
+    <div id="drawLayers" class="shape-list"></div>
+    <div class="hint">Choose a layer, colour and brush size, then draw directly on the preview with finger, mouse or stylus. Add as many layers as needed. Hide, reorder or delete layers independently.</div>
+  </div>
+  <h3>6. Export</h3><label for="exportFormat">File format</label>
+  <select id="exportFormat"><option value="png">Transparent PNG</option><option value="svg">Layered vector SVG</option><option value="jpg">JPEG (white background)</option></select>
+  <div class="hint">SVG contains separate Artwork, Guides and drawing-layer groups. JPEG does not support transparency. PSD layered export is not included in this test build.</div>
+</section>
+<section class="panel">
+  <div class="previewbar"><div><h2 style="margin:0">Canvas workspace</h2><div class="status" id="canvasSize">Upload an image to begin</div></div></div>
+  <div class="stage"><div id="previewWrap"><canvas id="preview" width="900" height="600"></canvas></div></div>
+  <div class="footer" id="note">The preview is scaled to fit this panel. Export uses the full calculated pixel dimensions, not the preview size.</div>
+</section>
+</main>
+<div class="drawing-dock" id="drawingDock" aria-label="Drawing controls">
+ <div class="dock-drag-handle" id="dockDragHandle" title="Drag panel">⠿ MOVE</div>
+ <button id="dockToggle" type="button" aria-label="Collapse drawing controls">›</button>
+ <div class="dock-tools">
+  <div class="dock-label">COLOUR</div><input id="dockColor" type="color" value="#ffffff" aria-label="Brush colour">
+  <div class="dock-label">SIZE</div><input id="dockSizeRange" class="dock-range" type="range" min="1" max="200" value="8" aria-label="Brush size">
+  <input id="dockSize" class="dock-size" type="number" min="1" max="200" value="8" aria-label="Brush size value">
+  <div class="dock-limits"><label>Min <input id="dockSizeMin" type="number" min="1" max="500" value="1"></label><label>Max <input id="dockSizeMax" type="number" min="1" max="500" value="200"></label></div>
+  <div class="dock-label">OPACITY</div><input id="dockOpacity" class="dock-range" type="range" min="1" max="100" value="100" aria-label="Brush opacity">
+  <button id="dockAddLayer" type="button">＋ Layer</button>
+ </div>
+</div>
+<div class="layer-dock" id="layerDock"><div class="layer-drag-handle" id="layerDragHandle" title="Drag layers panel">⠿ DRAWING LAYERS</div><div id="dockLayerList"></div></div>
+<div class="layout-popover" id="layoutPopover" hidden>
+ <div class="layout-popover-head"><strong>Workspace layout</strong><button type="button" id="closeLayout" aria-label="Close layout settings">×</button></div>
+ <div class="layout-global"><label class="layout-check"><input type="checkbox" id="toolbarLabels"> Show toolbar names with icons</label></div>
+ <div class="layout-panel" data-panel="actionDock"><strong>Action toolbar</strong><label>Position<select id="actionPosition"><option value="top-center">Top · Center</option><option value="top-left">Top · Left</option><option value="top-right">Top · Right</option><option value="bottom-center">Bottom · Center</option><option value="bottom-left">Bottom · Left</option><option value="bottom-right">Bottom · Right</option></select></label><label>Scale <input id="actionScale" type="range" min="75" max="150" value="100"></label></div>
+ <div class="layout-panel"><strong>Brush controls</strong><label>Dock position<select id="brushPosition"><option value="right">Right</option><option value="left">Left</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="center">Center</option></select></label><label>Panel scale <input id="brushScale" type="range" min="65" max="160" value="100"></label></div>
+ <div class="layout-panel"><strong>Drawing layers</strong><label>Dock position<select id="layersPosition"><option value="left">Left</option><option value="right">Right</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="center">Center</option></select></label><label>Panel scale <input id="layersScale" type="range" min="65" max="160" value="100"></label></div>
+ <p>Drag each panel by its dotted handle. Scale and docking can be adjusted independently.</p>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const canvas=$('preview'),ctx=canvas.getContext('2d');
+$('settingsButton').onclick=()=>document.body.classList.toggle('settings-open');
+$('dockColor').addEventListener('input',()=>{$('drawColor').value=$('dockColor').value;});
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function syncDockSizeLimits(){let lo=clamp(Number($('dockSizeMin').value)||1,1,500),hi=clamp(Number($('dockSizeMax').value)||200,lo,500);$('dockSizeMin').value=lo;$('dockSizeMax').value=hi;$('dockSize').min=lo;$('dockSize').max=hi;$('dockSizeRange').min=lo;$('dockSizeRange').max=hi;let v=clamp(Number($('dockSize').value)||8,lo,hi);$('dockSize').value=v;$('dockSizeRange').value=v;$('drawSize').value=v;}
+$('dockSizeMin').onchange=syncDockSizeLimits;$('dockSizeMax').onchange=syncDockSizeLimits;
+$('dockSize').oninput=()=>{syncDockSizeLimits();let v=clamp(Number($('dockSize').value)||1,Number($('dockSizeMin').value),Number($('dockSizeMax').value));$('dockSize').value=v;$('dockSizeRange').value=v;$('drawSize').value=v;};
+$('dockSizeRange').oninput=()=>{$('dockSize').value=$('dockSizeRange').value;$('drawSize').value=$('dockSizeRange').value;};
+$('dockOpacity').addEventListener('input',()=>{$('drawOpacity').value=$('dockOpacity').value;});
+$('dockAddLayer').onclick=()=>$('addDrawLayer').click();
+$('dockToggle').onclick=()=>{let d=$('drawingDock');d.classList.toggle('collapsed');$('dockToggle').textContent=d.classList.contains('collapsed')?'‹':'›';if(typeof saveWorkspaceLayout==='function')saveWorkspaceLayout();};
+// Drag floating panels by their dedicated handles. Controls remain fully interactive.
+function makePanelDraggable(panel,handle){
+ let drag=null;
+ handle.addEventListener('pointerdown',e=>{
+  if(e.button!==undefined&&e.button!==0)return;
+  const r=panel.getBoundingClientRect();
+  drag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};
+  panel.classList.add('dragging');
+  try{handle.setPointerCapture(e.pointerId);}catch(_){}
+  e.preventDefault();
+ });
+ handle.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const r=panel.getBoundingClientRect();
+  const x=clamp(e.clientX-drag.dx,4,Math.max(4,innerWidth-r.width-4));
+  const y=clamp(e.clientY-drag.dy,4,Math.max(4,innerHeight-r.height-4));
+  panel.classList.remove('dock-left','dock-right','dock-top','dock-bottom','dock-center','pos-top-left','pos-top-right','pos-top-center','pos-bottom-left','pos-bottom-right','pos-bottom-center');
+  panel.style.left=x+'px';panel.style.top=y+'px';panel.style.right='auto';panel.style.bottom='auto';panel.style.transform='scale(var(--panel-scale))';panel.style.transformOrigin='top left';
+  e.preventDefault();
+ });
+ const stop=e=>{if(!drag||e.pointerId!==drag.id)return;drag=null;panel.classList.remove('dragging');saveWorkspaceLayout();};
+ handle.addEventListener('pointerup',stop);handle.addEventListener('pointercancel',stop);handle.addEventListener('lostpointercapture',stop);
+}
+makePanelDraggable($('actionDock'),$('actionDragHandle'));
+makePanelDraggable($('drawingDock'),$('dockDragHandle'));
+makePanelDraggable($('layerDock'),$('layerDragHandle'));
+window.addEventListener('resize',()=>{
+ [$('actionDock'),$('drawingDock'),$('layerDock')].forEach(panel=>{
+  if(panel.style.left){panel.style.left=clamp(parseFloat(panel.style.left)||0,0,Math.max(0,innerWidth-panel.offsetWidth))+'px';}
+  if(panel.style.top){panel.style.top=clamp(parseFloat(panel.style.top)||0,0,Math.max(0,innerHeight-panel.offsetHeight))+'px';}
+ });
+});
+$('fullPreview').onclick=async()=>{try{if(!document.fullscreenElement)await document.querySelector('.stage').requestFullscreen();else await document.exitFullscreen();}catch(e){alert('Full-screen preview is not available in this browser.');}};
+
+const themeToggle=$('themeToggle');
+function applyTheme(theme){
+ document.documentElement.dataset.theme=theme;
+ const isDark=theme==='dark';
+ themeToggle.textContent=isDark?'☀ Light':'☾ Dark';
+ themeToggle.setAttribute('aria-label',isDark?'Switch to light theme':'Switch to dark theme');
+ $('themeColorMeta').content=isDark?'#111317':'#f4f6f9';
+ try{localStorage.setItem('canvasscaler-theme',theme);}catch(e){}
+}
+let savedTheme=null;
+try{savedTheme=localStorage.getItem('canvasscaler-theme');}catch(e){}
+applyTheme(savedTheme==='light'?'light':'dark');
+themeToggle.addEventListener('click',()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
+let img=null, edge=3840, custom=false, sourceName='';
+const drawingLayers=[{name:'Drawing 1',visible:true,strokes:[]}];let activeLayer=0,isDrawing=false,currentStroke=null;
+const redoStack=[];let touchPoints=new Map(),gestureStart=null,lastTapAt=0,tapCount=0,gestureMoved=false;
+function undoStroke(){for(let i=drawingLayers.length-1;i>=0;i--){if(drawingLayers[i].strokes.length){redoStack.push({layer:i,stroke:drawingLayers[i].strokes.pop()});render();return;}}}
+function redoStroke(){let item=redoStack.pop();if(item){drawingLayers[Math.min(item.layer,drawingLayers.length-1)].strokes.push(item.stroke);render();}}
+function setPreviewTransform(scale,x,y){canvas.style.transform=`translate(${x}px,${y}px) scale(${scale})`;canvas.dataset.zoom=scale;canvas.dataset.panX=x;canvas.dataset.panY=y;}
+function resetPreviewTransform(){setPreviewTransform(1,0,0);}
+const ids=['marginGuide','thirds','center','diagonal','includeImage','guideColor','guideOpacity','guideOpacityRange','guideThickness','longEdge','marginValue'];
+function refreshLayers(){
+ const box=$('drawLayers');box.innerHTML='';$('dockLayerList').innerHTML='';
+ drawingLayers.forEach((layer,i)=>{
+  const row=document.createElement('div');row.className='shape-item';
+  const pick=document.createElement('button');pick.textContent=(i===activeLayer?'● ':'')+layer.name;pick.onclick=()=>{activeLayer=i;refreshLayers();};
+  const vis=document.createElement('button');vis.textContent=layer.visible?'Hide':'Show';vis.onclick=()=>{layer.visible=!layer.visible;refreshLayers();render();};
+  const up=document.createElement('button');up.textContent='↑';up.disabled=i===0;up.onclick=()=>{[drawingLayers[i-1],drawingLayers[i]]=[drawingLayers[i],drawingLayers[i-1]];if(activeLayer===i)activeLayer--;else if(activeLayer===i-1)activeLayer++;refreshLayers();render();};
+  const down=document.createElement('button');down.textContent='↓';down.disabled=i===drawingLayers.length-1;down.onclick=()=>{[drawingLayers[i+1],drawingLayers[i]]=[drawingLayers[i],drawingLayers[i+1]];if(activeLayer===i)activeLayer++;else if(activeLayer===i+1)activeLayer--;refreshLayers();render();};
+  const del=document.createElement('button');del.textContent='Delete';del.disabled=drawingLayers.length===1;del.onclick=()=>{drawingLayers.splice(i,1);activeLayer=Math.max(0,Math.min(activeLayer,drawingLayers.length-1));refreshLayers();render();};
+  row.append(pick,vis,up,down,del);box.append(row);const clone=row.cloneNode(true);clone.querySelectorAll('button').forEach((btn,j)=>{btn.onclick=[pick,vis,up,down,del][j].onclick;});$('dockLayerList').append(clone);
+ });
+}
+$('addDrawLayer').onclick=()=>{drawingLayers.push({name:'Drawing '+(drawingLayers.length+1),visible:true,strokes:[]});activeLayer=drawingLayers.length-1;refreshLayers();render();};
+$('clearDrawLayer').onclick=()=>{drawingLayers[activeLayer].strokes=[];render();};
+refreshLayers();
+$('dynamicEnabled').onchange=()=>{$('dynamicControls').hidden=!$('dynamicEnabled').checked;render();};
+function syncGrid(){const lo=Math.max(0,Math.min(299,Number($('gridMin').value)||0)),hi=Math.max(lo+1,Math.min(300,Number($('gridMax').value)||40));$('gridSlider').min=lo;$('gridSlider').max=hi;$('gridSlider').value=Math.max(lo,Math.min(hi,Number($('gridSlider').value)||4));}
+$('gridMin').oninput=syncGrid;$('gridMax').oninput=syncGrid;
+$('gridSlider').oninput=()=>{$('verticalCount').value=$('gridSlider').value;$('horizontalCount').value=$('gridSlider').value;render();};
+['verticalCount','horizontalCount'].forEach(id=>$(id).oninput=render);
+const gestureSurface=document.querySelector('.stage');
+gestureSurface.style.touchAction='none';
+canvas.style.touchAction='none';
+
+function canvasImagePoint(e){
+ const r=canvas.getBoundingClientRect(),d=getDims(),m=margins();
+ const px=(e.clientX-r.left)/r.width*canvas.width,py=(e.clientY-r.top)/r.height*canvas.height;
+ const sx=canvas.width/(d.w+2*m.all),sy=canvas.height/(d.h+2*m.all),x=m.all*sx,y=m.all*sy,iw=d.w*sx,ih=d.h*sy;
+ return {x:(px-x)/iw,y:(py-y)/ih,inside:px>=x&&px<=x+iw&&py>=y&&py<=y+ih};
+}
+
+let touchMode='idle', pinchBase=null, activeTouchDrawId=null;
+gestureSurface.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'){
+  touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  gestureSurface.setPointerCapture(e.pointerId);
+  if(touchPoints.size===1){
+   // A single finger is reserved for drawing on the image. Blank preview space does not pan.
+   if(e.target===canvas && img){
+    const p=canvasImagePoint(e);
+    if(p.inside){
+     touchMode='draw';activeTouchDrawId=e.pointerId;isDrawing=true;
+     currentStroke={color:$('drawColor').value,size:Math.max(1,Math.min(500,Number($('drawSize').value)||8)),opacity:(Number($('drawOpacity').value)||100)/100,points:[{x:p.x,y:p.y}]};
+     drawingLayers[activeLayer].strokes.push(currentStroke);redoStack.length=0;render();
+    } else touchMode='idle';
+   } else touchMode='idle';
+  } else if(touchPoints.size===2){
+   // Enter pinch/pan only once two fingers are down; baseline is captured at that moment.
+   isDrawing=false;currentStroke=null;touchMode='pinch';
+   const pts=[...touchPoints.values()];
+   pinchBase={
+    distance:Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)),
+    midX:(pts[0].x+pts[1].x)/2,midY:(pts[0].y+pts[1].y)/2,
+    scale:Number(canvas.dataset.zoom)||1,
+    panX:Number(canvas.dataset.panX)||0,panY:Number(canvas.dataset.panY)||0
+   };
+  } else {
+   // Ignore 3+ fingers for navigation to prevent accidental jumps.
+   touchMode='ignore';isDrawing=false;currentStroke=null;pinchBase=null;
+  }
+  e.preventDefault();return;
+ }
+ if(!img)return;
+ const p=canvasImagePoint(e);if(!p.inside)return;
+ isDrawing=true;currentStroke={color:$('drawColor').value,size:Math.max(1,Math.min(500,Number($('drawSize').value)||8)),opacity:(Number($('drawOpacity').value)||100)/100,points:[{x:p.x,y:p.y}]};
+ drawingLayers[activeLayer].strokes.push(currentStroke);redoStack.length=0;
+ gestureSurface.setPointerCapture(e.pointerId);render();e.preventDefault();
+});
+
+gestureSurface.addEventListener('pointermove',e=>{
+ if(e.pointerType==='touch' && touchPoints.has(e.pointerId)){
+  touchPoints.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const pts=[...touchPoints.values()];
+  if(touchMode==='pinch' && pts.length===2 && pinchBase){
+   const distance=Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y));
+   const midX=(pts[0].x+pts[1].x)/2,midY=(pts[0].y+pts[1].y)/2;
+   const scale=clamp(pinchBase.scale*(distance/pinchBase.distance),.5,6);
+   setPreviewTransform(scale,pinchBase.panX+(midX-pinchBase.midX),pinchBase.panY+(midY-pinchBase.midY));
+  } else if(touchMode==='draw' && e.pointerId===activeTouchDrawId && isDrawing && currentStroke){
+   const p=canvasImagePoint(e);
+   if(p.inside){
+    const last=currentStroke.points[currentStroke.points.length-1];
+    if(Math.hypot(p.x-last.x,p.y-last.y)>.001){currentStroke.points.push({x:p.x,y:p.y});render();}
+   }
+  }
+  e.preventDefault();return;
+ }
+ if(!isDrawing||!currentStroke)return;
+ const p=canvasImagePoint(e);if(!p.inside)return;
+ const last=currentStroke.points[currentStroke.points.length-1];
+ if(Math.hypot(p.x-last.x,p.y-last.y)<.001)return;
+ currentStroke.points.push({x:p.x,y:p.y});render();
+});
+
+function stopDrawing(e){
+ if(e?.pointerType==='touch' && touchPoints.has(e.pointerId)){
+  touchPoints.delete(e.pointerId);
+  if(touchPoints.size<2)pinchBase=null;
+  if(touchPoints.size===0){
+   if(touchMode==='draw' && activeTouchDrawId===e.pointerId){isDrawing=false;currentStroke=null;}
+   touchMode='idle';activeTouchDrawId=null;
+  } else if(touchPoints.size===1){
+   // Do not switch back to one-finger panning or drawing mid-gesture.
+   touchMode='ignore';isDrawing=false;currentStroke=null;
+  }
+  e.preventDefault();return;
+ }
+ isDrawing=false;currentStroke=null;
+}
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>gestureSurface.addEventListener(ev,stopDrawing));
+function ratioText(w,h){const gcd=(a,b)=>b?gcd(b,a%b):a;const d=gcd(Math.round(w),Math.round(h));return `${Math.round(w/d)}:${Math.round(h/d)} (${(w/h).toFixed(4)})`;}
+function getDims(){
+ if(!img)return null;
+ let e=Math.max(1,Math.min(16000,Math.round(Number($('longEdge').value)||3840)));
+ const scale=e/Math.max(img.naturalWidth,img.naturalHeight);
+ return {w:Math.max(1,Math.round(img.naturalWidth*scale)),h:Math.max(1,Math.round(img.naturalHeight*scale))};
+}
+function margins(){const v=Math.max(0,Math.min(8000,Math.round(+$('marginValue').value||0)));return {t:v,r:v,b:v,l:v,all:v};}
+function draw(target,W,H,preview=false){
+ const g=target.getContext('2d'),m=margins(),d=getDims();
+ g.clearRect(0,0,W,H);
+ if(!d)return;
+ const sx=W/(d.w+2*m.all),sy=H/(d.h+2*m.all);
+ const x=m.all*sx,y=m.all*sy,iw=d.w*sx,ih=d.h*sy;
+ // Artwork sits inside the white outer margin.
+ if($('includeImage').checked && img)g.drawImage(img,x,y,iw,ih);
+
+ const color=$('guideColor').value;
+ const alpha=Math.max(1,Math.min(100,+$('guideOpacity').value||85))/100;
+ const baseThickness=Math.max(1,Math.min(20,+$('guideThickness').value||3));
+ const thickness=preview?Math.max(.8,baseThickness*(iw/d.w)):baseThickness;
+ const line=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();};
+ g.save();
+ g.strokeStyle=color;g.globalAlpha=alpha;g.lineWidth=thickness;g.lineCap='round';g.lineJoin='round';
+ // Ordinary composition guides are rendered after the image, in the foreground.
+ if($('marginGuide').checked){
+   g.setLineDash(preview?[5,4]:[Math.max(8,baseThickness*4),Math.max(5,baseThickness*2)]);
+   line(x,y,x+iw,y);line(x+iw,y,x+iw,y+ih);line(x+iw,y+ih,x,y+ih);line(x,y+ih,x,y);
+ }
+ g.setLineDash([]);
+ if($('thirds').checked){
+   line(x+iw/3,y,x+iw/3,y+ih);line(x+2*iw/3,y,x+2*iw/3,y+ih);
+   line(x,y+ih/3,x+iw,y+ih/3);line(x,y+2*ih/3,x+iw,y+2*ih/3);
+ }
+ if($('center').checked){line(x+iw/2,y,x+iw/2,y+ih);line(x,y+ih/2,x+iw,y+ih/2);}
+ if($('diagonal').checked){line(x,y,x+iw,y+ih);line(x+iw,y,x,y+ih);}
+ if($('dynamicEnabled').checked){
+   const vc=Math.max(0,Math.min(300,Number($('verticalCount').value)||0));
+   const hc=Math.max(0,Math.min(300,Number($('horizontalCount').value)||0));
+   for(let i=1;i<=vc;i++){const xx=x+iw*i/(vc+1);line(xx,y,xx,y+ih);}
+   for(let i=1;i<=hc;i++){const yy=y+ih*i/(hc+1);line(x,yy,x+iw,yy);}
+ }
+ drawingLayers.forEach(layer=>{
+  if(!layer.visible)return;
+  layer.strokes.forEach(stroke=>{
+   if(!stroke.points.length)return;
+   g.save();g.strokeStyle=stroke.color;g.fillStyle=stroke.color;g.globalAlpha=stroke.opacity;g.lineWidth=stroke.size*Math.max(sx,sy);g.lineCap='round';g.lineJoin='round';
+   if(stroke.points.length===1){const p=stroke.points[0];g.beginPath();g.arc(x+p.x*iw,y+p.y*ih,g.lineWidth/2,0,Math.PI*2);g.fill();}
+   else{g.beginPath();stroke.points.forEach((p,i)=>{const xx=x+p.x*iw,yy=y+p.y*ih;if(i===0)g.moveTo(xx,yy);else g.lineTo(xx,yy);});g.stroke();}
+   g.restore();
+  });
+ });
+ g.restore();
+}
+function render(){
+ if(!img){canvas.width=900;canvas.height=600;ctx.fillStyle='#20242b';ctx.fillRect(0,0,900,600);ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#a1a9b7';ctx.textAlign='center';ctx.font='18px system-ui';ctx.fillText('Import an image to preview your canvas',450,300);return;}
+ const d=getDims(),m=margins();if(!d)return;
+ updateRangeLimits();
+ const cw=d.w+2*m.all,ch=d.h+2*m.all;
+ $('outW').textContent=d.w.toLocaleString();$('outH').textContent=d.h.toLocaleString();
+ $('canvasW').textContent=cw.toLocaleString();$('canvasH').textContent=ch.toLocaleString();
+ $('marginReadout').textContent=`${m.all.toLocaleString()} px`;
+ $('thicknessReadout').textContent=`${$('guideThickness').value} px`;if($('gridReadout'))$('gridReadout').textContent=`${$('verticalCount').value} × ${$('horizontalCount').value}`;
+ $('guideOpacityRange').value=$('guideOpacity').value;
+ $('canvasSize').textContent=`Total canvas: ${cw.toLocaleString()} × ${ch.toLocaleString()} px · Image: ${d.w.toLocaleString()} × ${d.h.toLocaleString()} px`;
+ const scale=Math.min(900/cw,600/ch,1),pw=Math.max(1,Math.round(cw*scale)),ph=Math.max(1,Math.round(ch*scale));
+ canvas.width=pw;canvas.height=ph;draw(canvas,pw,ph,true);
+ $('export').disabled=false;
+}
+$('file').addEventListener('change',e=>{
+ const f=e.target.files?.[0];if(!f)return;
+ if(!f.type.startsWith('image/')){alert('Please choose an image file.');return;}
+ const url=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{if(img?.src?.startsWith('blob:'))URL.revokeObjectURL(img.src);img=im;sourceName=f.name;sourceDataUrl='';const reader=new FileReader();reader.onload=()=>{sourceDataUrl=reader.result;};reader.readAsDataURL(f);$('filename').textContent=f.name;$('originalSize').textContent=`${im.naturalWidth.toLocaleString()} × ${im.naturalHeight.toLocaleString()}`;$('ratio').textContent=ratioText(im.naturalWidth,im.naturalHeight).split(' ')[0];$('longEdge').value=3840;document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('active',b.dataset.edge==='3840'));render();};
+ im.onerror=()=>alert('Could not read this image. Try another file.');im.src=url;
+});
+document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',()=>{
+ const v=Number(b.dataset.edge);
+ if(v===0&&img)$('longEdge').value=Math.max(img.naturalWidth,img.naturalHeight);
+ else if(v>0)$('longEdge').value=v;
+ else if(v===-1){$('longEdge').focus();$('longEdge').select();}
+ document.querySelectorAll('.preset').forEach(x=>x.classList.toggle('active',x===b));render();
+}));
+function syncMargin(value){
+ const n=Math.max(0,Math.min(8000,Math.round(Number(value)||0)));
+ $('marginValue').value=n;
+ $('marginRange').value=Math.min(+$('marginRange').max,n);
+ $('marginReadout').textContent=`${n.toLocaleString()} px`;
+ render();
+}
+$('marginValue').addEventListener('input',e=>syncMargin(e.target.value));
+$('marginRange').addEventListener('input',e=>syncMargin(e.target.value));
+ids.filter(id=>id!=='marginValue').forEach(id=>$(id).addEventListener('input',()=>{
+ if(id==='guideOpacityRange')$('guideOpacity').value=$('guideOpacityRange').value;
+ if(id==='guideOpacity')$('guideOpacityRange').value=$('guideOpacity').value;
+ render();
+}));
+function updateRangeLimits(){
+ const d=getDims();if(!d)return;
+ // Range is convenient for normal values; numeric field supports larger margins.
+ $('marginRange').max=Math.max(2000,Math.min(8000,Math.round(Math.max(d.w,d.h)*0.5)));
+ $('marginRange').value=Math.min(+$('marginRange').max,+$('marginValue').value||0);
+}
+$('zero').onclick=()=>syncMargin(0);
+$('resetView').onclick=()=>{resetPreviewTransform();render();};
+function downloadBlob(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function makeSvg(){const d=getDims(),m=margins(),cw=d.w+2*m.all,ch=d.h+2*m.all,x=m.all,y=m.all,iw=d.w,ih=d.h,c=$('guideColor').value,op=(+$('guideOpacity').value||85)/100,sw=+$('guideThickness').value||3;let lines=[];const add=(a,b,c1,d1)=>lines.push(`<line x1="${a}" y1="${b}" x2="${c1}" y2="${d1}"/>`);
+if($('marginGuide').checked){add(x,y,x+iw,y);add(x+iw,y,x+iw,y+ih);add(x+iw,y+ih,x,y+ih);add(x,y+ih,x,y);}
+if($('thirds').checked)for(let i=1;i<=2;i++){add(x+iw*i/3,y,x+iw*i/3,y+ih);add(x,y+ih*i/3,x+iw,y+ih*i/3);}
+if($('center').checked){add(x+iw/2,y,x+iw/2,y+ih);add(x,y+ih/2,x+iw,y+ih/2);}
+if($('diagonal').checked){add(x,y,x+iw,y+ih);add(x+iw,y,x,y+ih);}
+if($('dynamicEnabled').checked){let v=+$('verticalCount').value||0,h=+$('horizontalCount').value||0;for(let i=1;i<=v;i++)add(x+iw*i/(v+1),y,x+iw*i/(v+1),y+ih);for(let i=1;i<=h;i++)add(x,y+ih*i/(h+1),x+iw,y+ih*i/(h+1));}
+const drawingSvg=drawingLayers.map(layer=>'<g id="'+layer.name.replace(/[^\\w-]/g,'_')+'" style="display:'+(layer.visible?'inline':'none')+'">'+layer.strokes.map(st=>'<polyline fill="none" stroke="'+st.color+'" stroke-opacity="'+st.opacity+'" stroke-width="'+st.size+'" stroke-linecap="round" stroke-linejoin="round" points="'+st.points.map(pt=>(x+pt.x*iw)+','+(y+pt.y*ih)).join(' ')+'"/>').join('')+'</g>').join('');
+const artwork=($('includeImage').checked&&sourceDataUrl)?`<image x="${x}" y="${y}" width="${iw}" height="${ih}" href="${sourceDataUrl}"/>`:``;return `<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}" viewBox="0 0 ${cw} ${ch}"><g id="Artwork">${artwork}</g><g id="Guides" fill="none" stroke="${c}" stroke-opacity="${op}" stroke-width="${sw}">${lines.join('')}${drawingSvg}</g></svg>`;}
+$('export').onclick=()=>{if(!img)return;const d=getDims(),m=margins(),cw=d.w+2*m.all,ch=d.h+2*m.all,base=(sourceName||'canvas').replace(/\.[^.]+$/,'').replace(/[^\w-]+/g,'_'),fmt=$('exportFormat').value;if(cw>16000||ch>16000){alert('Canvas exceeds 16,000 px. Reduce resolution or margin.');return;}if(fmt==='svg'){downloadBlob(new Blob([makeSvg()],{type:'image/svg+xml'}),`${base}_CanvasScaler.svg`);return;}const out=document.createElement('canvas');out.width=cw;out.height=ch;const oc=out.getContext('2d');if(fmt==='jpg'){oc.fillStyle='#fff';oc.fillRect(0,0,cw,ch);}draw(out,cw,ch,false);out.toBlob(blob=>{if(blob)downloadBlob(blob,`${base}_CanvasScaler.${fmt}`);else alert('Export failed; try a smaller canvas.');},fmt==='jpg'?'image/jpeg':'image/png',.94);};
+// Workspace layout controls: stable centered docking, independent scaling, and persistence.
+const layoutPopover=$('layoutPopover');
+$('panelLayoutButton').addEventListener('click',()=>{layoutPopover.hidden=!layoutPopover.hidden;});
+$('closeLayout').addEventListener('click',()=>layoutPopover.hidden=true);
+document.addEventListener('pointerdown',e=>{if(!layoutPopover.hidden&&!layoutPopover.contains(e.target)&&e.target!==$('panelLayoutButton'))layoutPopover.hidden=true;});
+const action=$('actionDock'),brush=$('drawingDock'),layers=$('layerDock');
+const actionButtons=[['resetView','Fit'],['fullPreview','Full'],['themeToggle','Theme'],['settingsButton','Settings'],['export','Export'],['panelLayoutButton','Layout']];
+actionButtons.forEach(([id,name])=>{const b=$(id);if(!b.querySelector('.action-name')){const label=document.createElement('span');label.className='action-name';label.textContent=name;b.append(label);}});
+function setScale(panel,value){panel.style.setProperty('--panel-scale',String(Number(value)/100));}
+function dockPanel(panel,position){panel.classList.remove('dock-left','dock-right','dock-top','dock-bottom','dock-center');panel.classList.add('dock-'+position);panel.style.left='';panel.style.right='';panel.style.top='';panel.style.bottom='';panel.style.transform='';}
+function positionAction(position){action.classList.remove('pos-top-left','pos-top-right','pos-top-center','pos-bottom-left','pos-bottom-right','pos-bottom-center');action.classList.add('pos-'+position);action.style.left='';action.style.right='';action.style.top='';action.style.bottom='';action.style.transform='';}
+function saveWorkspaceLayout(){
+ const state={labels:$('toolbarLabels').checked,actionPosition:$('actionPosition').value,brushPosition:$('brushPosition').value,layersPosition:$('layersPosition').value,actionScale:$('actionScale').value,brushScale:$('brushScale').value,layersScale:$('layersScale').value,brushCollapsed:brush.classList.contains('collapsed')};
+ try{localStorage.setItem('canvasscaler-workspace-v8',JSON.stringify(state));}catch(_){}
+}
+function applyWorkspaceState(state){if(!state)return;
+ $('toolbarLabels').checked=!!state.labels;action.classList.toggle('labels-on',!!state.labels);
+ const ap=['top-center','top-left','top-right','bottom-center','bottom-left','bottom-right'].includes(state.actionPosition)?state.actionPosition:'top-center';
+ const bp=['left','right','top','bottom','center'].includes(state.brushPosition)?state.brushPosition:'right';
+ const lp=['left','right','top','bottom','center'].includes(state.layersPosition)?state.layersPosition:'left';
+ $('actionPosition').value=ap;$('brushPosition').value=bp;$('layersPosition').value=lp;
+ positionAction(ap);dockPanel(brush,bp);dockPanel(layers,lp);
+ [['actionScale',action],['brushScale',brush],['layersScale',layers]].forEach(([id,panel])=>{const v=clamp(Number(state[id])||100,65,160);$(id).value=v;setScale(panel,v);});
+ if(state.brushCollapsed){brush.classList.add('collapsed');$('dockToggle').textContent='‹';}
+}
+$('toolbarLabels').addEventListener('change',e=>{action.classList.toggle('labels-on',e.target.checked);saveWorkspaceLayout();});
+$('actionScale').addEventListener('input',e=>{setScale(action,e.target.value);saveWorkspaceLayout();});
+$('brushScale').addEventListener('input',e=>{setScale(brush,e.target.value);saveWorkspaceLayout();});
+$('layersScale').addEventListener('input',e=>{setScale(layers,e.target.value);saveWorkspaceLayout();});
+$('brushPosition').addEventListener('change',e=>{dockPanel(brush,e.target.value);saveWorkspaceLayout();});
+$('layersPosition').addEventListener('change',e=>{dockPanel(layers,e.target.value);saveWorkspaceLayout();});
+$('actionPosition').addEventListener('change',e=>{positionAction(e.target.value);saveWorkspaceLayout();});
+let savedWorkspace=null;try{savedWorkspace=JSON.parse(localStorage.getItem('canvasscaler-workspace-v8')||'null');}catch(_){}
+if(savedWorkspace)applyWorkspaceState(savedWorkspace);else{positionAction('top-center');dockPanel(brush,'right');dockPanel(layers,'left');setScale(action,100);setScale(brush,100);setScale(layers,100);}
+window.addEventListener('resize',()=>{
+ // Reapply edge presets so centered docks remain centered after rotation/orientation changes.
+ if(brush.classList.contains('dock-top'))dockPanel(brush,'top');else if(brush.classList.contains('dock-bottom'))dockPanel(brush,'bottom');
+ if(layers.classList.contains('dock-top'))dockPanel(layers,'top');else if(layers.classList.contains('dock-bottom'))dockPanel(layers,'bottom');
+});
+
+render();
+$('resetView').addEventListener('click',resetPreviewTransform);syncDockSizeLimits();
+})();
+</script>
+</body>
+</html>

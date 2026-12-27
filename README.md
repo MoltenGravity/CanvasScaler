@@ -6,7 +6,7 @@ CanvasScaler is a lightweight, browser-based tool that creates larger or smaller
 
 It allows artists to prepare correctly sized canvases for digital painting, illustration, concept art, and reference-based drawing — without manually calculating dimensions.
 
-"Open CanvasScaler" (https://moltengravity.github.io/ratio-canvas/)
+"Open CanvasScaler" (https://moltengravity.github.io/CanvasScaler/)
 
 Features
 
